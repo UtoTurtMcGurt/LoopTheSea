@@ -1555,7 +1555,19 @@ void convert_five_adventures_to_pvp() {
 
 boolean burn_small_residual_turns(boolean trim_excess) {
     int adventures = my_adventures();
-    if (adventures < 5) return false;
+    if (adventures <= 0) return false;
+    if (adventures < 5) {
+        print("Routing " + adventures + " sub-five residual adventure(s) directly at "
+            + BARF_MOUNTAIN + ".", "teal");
+        spend_barf_turns_until(0);
+        verify_organ_lock("After sub-five residual turn routing", true);
+        if (my_adventures() != 0) {
+            abort("Sub-five residual turn routing left " + my_adventures() + " adventures.");
+        }
+        verify_organ_turn_commitment();
+        set_property(INTERNAL + "organLockActive", "false");
+        return true;
+    }
     if (adventures > 10) {
         if (!trim_excess) return false;
         print("Driftwood is not profitable; trimming " + adventures
