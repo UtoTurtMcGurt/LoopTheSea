@@ -306,11 +306,13 @@ void save_all(string [string] fields) {
     save_string(fields, LOOP_PREF + "leg2FinalNightcapCommand");
     save_bool(fields, LOOP_PREF + "leg2RunExpandedOrgansRollover");
     save_bool(fields, LOOP_PREF + "leg2UseWetDatesRollover");
+    save_bool(fields, LOOP_PREF + "leg2BuyMeatMaidForRollover");
     save_string(fields, LOOP_PREF + "leg2WetDatesMaxPrice");
     save_bool(fields, LOOP_PREF + "leg2PrepareRollover");
     save_string(fields, LOOP_PREF + "leg2RolloverAdventureCap");
     save_string(fields, LOOP_PREF + "leg2RolloverMaximizer");
     save_string(fields, LOOP_PREF + "leg2OverflowTurnBurnLocation");
+    save_string(fields, LOOP_PREF + "leg2OverflowDinseyTicketMaxPrice");
 
     save_bool(fields, LOOP_PREF + "profitTrackingEnabled");
     save_bool(fields, LOOP_PREF + "profitTrackingRequired");
@@ -403,7 +405,7 @@ void write_leg2_pearl_section() {
     write_number(LOOP_PREF + "leg2PearlResTarget", "Resistance target", "Usually 18.");
     write_bool(LOOP_PREF + "leg2BuildPantogram", "Build Pantogram pants", "Build post-UnderTheSea pants for pressure and resistance.");
     write_bool(LOOP_PREF + "leg2RequirePantogramPressure", "Require pressure Pantogram", "Abort if pants lack the sea salt crystal pressure modifier.");
-    write_select(LOOP_PREF + "leg2PantogramStat", "Pantogram stat", "Main stat modifier.", "muscle|mysticality|moxie");
+    write_select(LOOP_PREF + "leg2PantogramStat", "Pantogram stat", "Auto selects the current class's prime stat.", "auto|muscle|mysticality|moxie");
     write_select(LOOP_PREF + "leg2PantogramElement", "Pantogram resistance", "auto picks the weakest pearl-zone resistance.", "auto|hot|cold|spooky|stench|sleaze");
     write_text(LOOP_PREF + "leg2PantogramLeftSacrifice", "Pantogram left sacrifice", "glowing New Age crystal or mp fallback.");
     write_bool(LOOP_PREF + "leg2InstallSaltwaterbed", "Install saltwaterbed", "May replace existing campground furniture.");
@@ -432,7 +434,7 @@ void write_leg2_finish_section() {
     write_bool(LOOP_PREF + "leg2AllowRiskyConsume", "Allow risky consume", "Leave false for public alpha.");
     write_select(LOOP_PREF + "leg2PearlFamiliarMode", "Pearl familiar mode", "AUTO chooses from available familiar plans.", "AUTO|Urchin Urchin|Hobo Monkey|Grouper Groupie|none");
     write_bool(LOOP_PREF + "leg2GarboAfterPearls", "Run Garbo after pearls", "Spend remaining Leg2 turns with Garbo.");
-    write_text(LOOP_PREF + "leg2GarboCommand", "Leg2 Garbo command", "Usually garbo.");
+    write_text(LOOP_PREF + "leg2GarboCommand", "Leg2 Garbo command", "Usually garbo. For Coral Corral farming use garbo farmingMethod=cowo.");
     write_bool(LOOP_PREF + "leg2RequireGarboSpendAllTurns", "Require Garbo spend-all", "Abort if Leg2 Garbo leaves turns unexpectedly.");
     write_bool(LOOP_PREF + "leg2RunBreakfastSweep", "Run Leg2 breakfast sweep", "Runs configured breakfast sweep before later Leg2 work.");
     write_bool(LOOP_PREF + "leg2RunLateDailySweep", "Run late daily sweep", "Collect remaining daily resources before final rollover consume.");
@@ -443,9 +445,11 @@ void write_leg2_finish_section() {
     write_bool(LOOP_PREF + "leg2UseWetDatesRollover", "Use wet dates", "Eat pile of wet dates for tomorrow's rollover effect.");
     write_number(LOOP_PREF + "leg2WetDatesMaxPrice", "Wet dates max price", "Mall cap for pile of wet dates.");
     write_bool(LOOP_PREF + "leg2PrepareRollover", "Prepare rollover outfit", "Run rollover maximizer at the end.");
+    write_bool(LOOP_PREF + "leg2BuyMeatMaidForRollover", "Buy Meat Maid when profitable", "If rollover projects below the cap, install an owned Meat Maid or buy one only when the useful adventures are worth its mall price.");
     write_number(LOOP_PREF + "leg2RolloverAdventureCap", "Rollover cap", "Usually 200.");
     write_text(LOOP_PREF + "leg2RolloverMaximizer", "Rollover maximizer", "Usually adv, 0.001 pvp fights, -tie.");
     write_text(LOOP_PREF + "leg2OverflowTurnBurnLocation", "Overflow burn location", "Direct attack-only turn burn while keeping Wineglass and expanded-organ gear equipped. Usually Barf Mountain.");
+    write_number(LOOP_PREF + "leg2OverflowDinseyTicketMaxPrice", "Overflow Dinsey ticket cap", "Only used when Barf Mountain is selected for a required overflow burn but is not yet unlocked.");
     writeln("</fieldset>");
 }
 
