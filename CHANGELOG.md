@@ -11,4 +11,5 @@
 - Added documentation for dependencies, configuration, and recovery.
 - Hardened Leg2 Pantogram setup so consume/stat prep runs before pressure-gear probing and diagnostics explain stat-gated pressure gear.
 - Reordered Leg2 rollover so expanded organs are consumed before a guarded, attack-only overflow burn, while wet dates remain reserved until all profitable turns are spent.
+- Added a Lucky! Haggling Fishy refresh for Leg2 pearl farming (The Brinier Deepers, 20 Fishy per adventure) that runs before the Gill tea fallback, with configurable Lucky! sources.
 - Hardened pearl combat detection against stale KoLmafia combat markers and added inexpensive Muscle fallback potions for short Leg1 routes.

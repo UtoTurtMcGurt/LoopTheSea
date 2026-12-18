@@ -168,6 +168,49 @@ Codpiece mounting, pre-ascension cleanup, ordinary turn burning, and PvP.
 `RESERVED_TURNS` is reserved for the future normal-turn pearl farming branch
 and will currently stop with a clear message.
 
+## Leg2 Fishy Sources
+
+When Fishy runs out during Leg2 pearl farming, LoopTheSea tries, in order: the
+fishy pipe, Lutz's skate-park buff, Seal Clubber BOFA some fish, a Lucky!
+Haggling trip, and finally `cuppa Gill tea` (capped by
+`loopTheSea_leg2GillTeaMaxPrice`).
+
+The Lucky! Haggling trip takes Lucky! to The Brinier Deepers, whose lucky
+noncombat, The Haggling, gives 20 turns of Fishy for one adventure. LoopTheSea
+takes the trip on the last Fishy turn when no free source is waiting, so it
+costs one adventure instead of two. It skips the trip when the adventures it
+costs, priced at `loopTheSea_leg2FishyValueOfAdventure` (or `valueOfAdventure`),
+are worth more than the Gill tea it replaces, or when the trip would leave too
+few adventures for the projected pearl fights.
+
+```text
+loopTheSea_leg2UseLuckyFishy = true
+loopTheSea_leg2LuckyFishySources = SAXOPHONE,HEARTSTONE,SCEPTER,CLOVER,PILLKEEPER,HERMIT,MALL
+loopTheSea_leg2LuckyFishyCloverMaxPrice = 0
+loopTheSea_leg2LuckyFishyMaxTrips = 10
+```
+
+Sources are tried in the listed order; remove any you want to keep for other
+uses:
+
+- `SAXOPHONE`: an owned Apriling band saxophone, up to 3 plays a day. It is not
+  conjured from the helmet.
+- `HEARTSTONE`: Heartstone: %luck, once a day, after LUCK is unlocked. The
+  Heartstone is swapped into acc2 for the cast and swapped back.
+- `SCEPTER`: the August Scepter's Aug. 2nd skill, which uses one of the five
+  shared daily casts unless today is the 2nd.
+- `CLOVER`: 11-leaf clovers already in inventory (not the closet).
+- `PILLKEEPER`: the Eight Days a Week Pill Keeper's free daily use.
+- `HERMIT`: up to 3 hermit 11-leaf clovers a day.
+- `MALL`: mall 11-leaf clovers, only when
+  `loopTheSea_leg2LuckyFishyCloverMaxPrice` is above 0 and the clover plus the
+  trip turn costs less than the Gill tea it replaces.
+
+`LoopTheSea status`, `LoopTheSea sim` and the post-run pearl report show how
+many refreshes each source can still supply today. The pre-consume fish sauce
+top-up is skipped when BOFA and Lucky! refreshes can cover the projected
+shortfall.
+
 ## Player-Owned Preferences
 
 Some KoLmafia preferences are intentionally not managed by LoopTheSea. For example, `maximizerCombinationLimit` should be set by the player according to their own performance tolerance.

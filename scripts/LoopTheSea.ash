@@ -233,6 +233,10 @@ void initialize_defaults() {
     set_default("leg2UseBofaFishy", "true");
     set_default("leg2BofaFishyMaxAttempts", "3");
     set_default("leg2BofaFishyLocation", "Shadow Rift");
+    set_default("leg2UseLuckyFishy", "true");
+    set_default("leg2LuckyFishySources", "SAXOPHONE,HEARTSTONE,SCEPTER,CLOVER,PILLKEEPER,HERMIT,MALL");
+    set_default("leg2LuckyFishyCloverMaxPrice", "0");
+    set_default("leg2LuckyFishyMaxTrips", "10");
     set_default("leg2SharkCartilageMaxPrice", "50000");
     set_default("leg2ShavinRazorMaxPrice", "10000");
     set_default("leg2FastjuiceMaxPrice", "5000");
@@ -1116,6 +1120,124 @@ int leg2_fishy_value_of_adventure() {
     return max(0, get_property("valueOfAdventure").to_int());
 }
 
+// Lucky! Fishy refresh: with Lucky! active, The Brinier Deepers gives the noncombat
+// "The Haggling", 20 turns of Fishy for one adventure (two if Fishy has already run
+// out). Lucky! is spent by the next lucky-capable zone, so it is acquired right before
+// the trip, after the trip outfit has passed can_adventure().
+int LUCKY_FISHY_TURNS = 20;
+int HERMIT_CLOVER_DAILY_LIMIT = 3;
+item ELEVEN_LEAF_CLOVER = $item[11-leaf clover];
+location BRINIER_DEEPERS = $location[The Brinier Deepers];
+
+effect lucky_effect() { return to_effect("Lucky!"); }
+item apriling_saxophone() { return to_item("Apriling band saxophone"); }
+item heartstone_item() { return to_item("Heartstone"); }
+skill heartstone_luck_skill() { return to_skill("Heartstone: %luck"); }
+item august_scepter() { return to_item("august scepter"); }
+skill august_clover_skill() { return to_skill("Aug. 2nd: Find an Eleven-Leaf Clover Day"); }
+item pill_keeper() { return to_item("Eight Days a Week Pill Keeper"); }
+
+string [int] leg2_lucky_fishy_sources() {
+    string [int] result;
+    if (!pref_bool("leg2UseLuckyFishy", true)) return result;
+    string raw = pref_string("leg2LuckyFishySources",
+        "SAXOPHONE,HEARTSTONE,SCEPTER,CLOVER,PILLKEEPER,HERMIT,MALL");
+    foreach i, part in split_string(raw, ",") {
+        string source = part.to_upper_case();
+        source = replace_string(source, " ", "");
+        if (source != "") result[count(result)] = source;
+    }
+    return result;
+}
+
+int leg2_lucky_fishy_trips_used() {
+    return get_property(INTERNAL + "leg2LuckyFishyTrips").to_int();
+}
+
+int leg2_lucky_fishy_trips_remaining() {
+    if (!pref_bool("leg2UseLuckyFishy", true)) return 0;
+    return max(0, pref_int("leg2LuckyFishyMaxTrips", 10) - leg2_lucky_fishy_trips_used());
+}
+
+boolean august_clover_castable() {
+    skill sk = august_clover_skill();
+    item scepter = august_scepter();
+    if (sk == $skill[none] || scepter == $item[none]) return false;
+    if (!have_item_or_equipped(scepter) && closet_amount(scepter) <= 0) return false;
+    if (get_property("_aug2Cast").to_boolean()) return false;
+    if (get_property("_augSkillsCast").to_int() < 5) return true;
+    // Today's own Aug. skill does not count against the five shared casts.
+    string today = today_to_string();
+    return length(today) >= 8 && substring(today, 6, 8).to_int() == 2
+        && !get_property("_augTodayCast").to_boolean();
+}
+
+int hermit_clover_cost() {
+    return npc_price($item[chewing gum on a string]);
+}
+
+// Refreshes a source can still supply today. Local state only, no mall searches, so
+// status, sim and the pre-consume projection can call it freely. MALL is bounded only by
+// the trip limit and priced with historical_price here; the live trip uses mall_price.
+int leg2_lucky_source_uses(string source) {
+    if (source == "SAXOPHONE") {
+        item sax = apriling_saxophone();
+        if (sax == $item[none] || available_amount(sax) <= 0) return 0;
+        return max(0, 3 - get_property("_aprilBandSaxophoneUses").to_int());
+    }
+    if (source == "HEARTSTONE") {
+        item stone = heartstone_item();
+        if (stone == $item[none] || heartstone_luck_skill() == $skill[none]) return 0;
+        if (!have_item_or_equipped(stone)) return 0;
+        if (!get_property("heartstoneLuckUnlocked").to_boolean()) return 0;
+        return get_property("_heartstoneLuckUsed").to_boolean() ? 0 : 1;
+    }
+    if (source == "SCEPTER") return august_clover_castable() ? 1 : 0;
+    if (source == "CLOVER") return item_amount(ELEVEN_LEAF_CLOVER);
+    if (source == "PILLKEEPER") {
+        item keeper = pill_keeper();
+        if (keeper == $item[none] || available_amount(keeper) <= 0) return 0;
+        return get_property("_freePillKeeperUsed").to_boolean() ? 0 : 1;
+    }
+    if (source == "HERMIT") {
+        return max(0, HERMIT_CLOVER_DAILY_LIMIT - get_property("_cloversPurchased").to_int());
+    }
+    if (source == "MALL") {
+        int cap = pref_int("leg2LuckyFishyCloverMaxPrice", 0);
+        int price = historical_price(ELEVEN_LEAF_CLOVER);
+        if (cap <= 0 || !can_interact() || price <= 0 || price > cap) return 0;
+        return leg2_lucky_fishy_trips_remaining();
+    }
+    return 0;
+}
+
+int leg2_lucky_fishy_refreshes_available() {
+    int total = 0;
+    foreach i, source in leg2_lucky_fishy_sources() {
+        total = total + leg2_lucky_source_uses(source);
+    }
+    return min(total, leg2_lucky_fishy_trips_remaining());
+}
+
+// Each trip at the last Fishy turn nets LUCKY_FISHY_TURNS - 1 fight turns.
+int leg2_lucky_fishy_projected_turns() {
+    return leg2_lucky_fishy_refreshes_available() * (LUCKY_FISHY_TURNS - 1);
+}
+
+string leg2_lucky_fishy_detail() {
+    if (!pref_bool("leg2UseLuckyFishy", true)) return "disabled";
+    string detail = "";
+    foreach i, source in leg2_lucky_fishy_sources() {
+        if (detail != "") detail = detail + ", ";
+        detail = detail + source.to_lower_case() + "=" + leg2_lucky_source_uses(source);
+    }
+    if (detail == "") detail = "no sources configured";
+    return detail + "; trips " + leg2_lucky_fishy_trips_used() + "/"
+        + pref_int("leg2LuckyFishyMaxTrips", 10)
+        + "; mall clover cap=" + pref_int("leg2LuckyFishyCloverMaxPrice", 0)
+        + "; projected=" + leg2_lucky_fishy_projected_turns() + " turn(s)";
+}
+
 boolean initial_garbo_completed() {
     if (get_property(INTERNAL + "initialGarboDone").to_boolean()) return true;
     string completed = get_property("_garboCompleted").to_lower_case();
@@ -1211,6 +1333,8 @@ void print_postrun_pearl_report() {
         + "; attempts=" + leg2_bofa_fishy_attempts_used()
         + "/" + pref_int("leg2BofaFishyMaxAttempts", 3)
         + "; projected=" + leg2_bofa_fishy_projected_turns() + " turn(s)");
+    print("Leg2 Lucky! Haggling Fishy: enabled=" + pref_bool("leg2UseLuckyFishy", true)
+        + "; " + leg2_lucky_fishy_detail());
     print("Leg2 pearl mode: " + pearl_mode
         + "; target pearls after UnderTheSea: " + pref_int("leg2PearlTargetCount", 5)
         + " (five Leg1 + five Leg2 = ten total for the day)");
@@ -1449,6 +1573,8 @@ void status() {
         + "; attempts=" + leg2_bofa_fishy_attempts_used()
         + "/" + pref_int("leg2BofaFishyMaxAttempts", 3)
         + "; projected=" + leg2_bofa_fishy_projected_turns());
+    print("Leg2 Lucky! Haggling Fishy: enabled=" + pref_bool("leg2UseLuckyFishy", true)
+        + "; " + leg2_lucky_fishy_detail());
     item porquoise = porquoise_item();
     print("Porquoise: inventory=" + item_amount(porquoise)
         + "; closet=" + closet_amount(porquoise)
@@ -1981,6 +2107,8 @@ void sim_nice_to_haves() {
         leg2_bofa_fishy_available()
             ? "projected " + leg2_bofa_fishy_projected_turns() + " turns"
             : "not currently route-ready");
+    sim_line(leg2_lucky_fishy_refreshes_available() > 0, "Lucky! Haggling Fishy refresh",
+        leg2_lucky_fishy_detail());
     sim_skill_name("Source Terminal Extract", "Extract", "");
     sim_line(sim_campground_has_item(SOURCE_TERMINAL), "Source Terminal installed",
         sim_campground_has_item(SOURCE_TERMINAL) ? "" : "not installed");
@@ -3321,8 +3449,169 @@ boolean try_leg2_bofa_fishy() {
     return false;
 }
 
+int projected_leg2_pearl_combats();
+
+// What the Gill tea fallback would charge for the fights one Haggling trip covers.
+// Returns -1 when tea is not an option (unpriced or over its cap), so any trip wins.
+int leg2_lucky_trip_tea_value(int remaining_fights) {
+    int tea_price = mall_price(FISHY_TEA);
+    if (tea_price <= 0 || tea_price > pref_int("leg2GillTeaMaxPrice", 100000)) return -1;
+    int tea_turns = numeric_modifier(FISHY_TEA, "Effect Duration").to_int();
+    if (tea_turns <= 0) tea_turns = LUCKY_FISHY_TURNS;
+    int trip_covers = min(LUCKY_FISHY_TURNS, remaining_fights);
+    int tea_covers = max(1, min(tea_turns, remaining_fights));
+    return tea_price * trip_covers / tea_covers;
+}
+
+boolean lucky_source_cost_ok(int source_cost, int adventure_cost, int tea_value) {
+    return tea_value < 0 || source_cost + adventure_cost <= tea_value;
+}
+
+boolean acquire_lucky_from(string source, int adventure_cost, int tea_value) {
+    effect lucky = lucky_effect();
+    if (source == "SAXOPHONE") {
+        take_from_closet_if_needed(apriling_saxophone(), 1);
+        cli_execute("aprilband play saxophone");
+    } else if (source == "HEARTSTONE") {
+        item stone = heartstone_item();
+        take_from_closet_if_needed(stone, 1);
+        boolean swap = !have_equipped(stone);
+        item previous_acc2 = equipped_item($slot[acc2]);
+        if (swap && !equip($slot[acc2], stone)) return false;
+        try {
+            use_skill(1, heartstone_luck_skill());
+        } finally {
+            if (swap) equip($slot[acc2], previous_acc2);
+        }
+    } else if (source == "SCEPTER") {
+        take_from_closet_if_needed(august_scepter(), 1);
+        use_skill(1, august_clover_skill());
+    } else if (source == "CLOVER") {
+        use(1, ELEVEN_LEAF_CLOVER);
+    } else if (source == "PILLKEEPER") {
+        cli_execute("pillkeeper free lucky");
+    } else if (source == "HERMIT") {
+        if (!lucky_source_cost_ok(hermit_clover_cost(), adventure_cost, tea_value)) return false;
+        if (!hermit(1, ELEVEN_LEAF_CLOVER)) return false;
+        use(1, ELEVEN_LEAF_CLOVER);
+    } else if (source == "MALL") {
+        int cap = pref_int("leg2LuckyFishyCloverMaxPrice", 0);
+        int price = mall_price(ELEVEN_LEAF_CLOVER);
+        if (price <= 0 || price > cap) return false;
+        if (!lucky_source_cost_ok(price, adventure_cost, tea_value)) {
+            print("Mall 11-leaf clover at " + price + " Meat plus the trip turn costs more than "
+                + "the Gill tea it would replace (" + tea_value + " Meat).", "yellow");
+            return false;
+        }
+        if (buy(1, ELEVEN_LEAF_CLOVER, cap) <= 0) return false;
+        use(1, ELEVEN_LEAF_CLOVER);
+    }
+    return have_effect(lucky) > 0;
+}
+
+boolean acquire_leg2_lucky(int adventure_cost, int tea_value) {
+    effect lucky = lucky_effect();
+    if (have_effect(lucky) > 0) return true;
+    foreach i, source in leg2_lucky_fishy_sources() {
+        if (leg2_lucky_source_uses(source) <= 0) continue;
+        print("Acquiring Lucky! for the Leg2 Fishy refresh via " + source.to_lower_case() + ".", "teal");
+        if (acquire_lucky_from(source, adventure_cost, tea_value)) return true;
+        print("Lucky! source " + source.to_lower_case() + " did not produce Lucky!; trying the next one.",
+            "yellow");
+    }
+    return have_effect(lucky) > 0;
+}
+
+boolean try_leg2_lucky_fishy() {
+    int fishy_before = have_effect($effect[Fishy]);
+    if (fishy_before > 1) return true;
+    if (leg2_lucky_fishy_trips_remaining() <= 0) return false;
+    if (leg2_lucky_fishy_refreshes_available() <= 0 && have_effect(lucky_effect()) <= 0) return false;
+    if (my_inebriety() > inebriety_limit()) {
+        print("Skipping the Lucky! Fishy refresh while overdrunk.", "yellow");
+        return false;
+    }
+
+    int remaining = projected_leg2_pearl_combats();
+    if (remaining <= fishy_before) return false;
+    int trip_adventures = fishy_before > 0 ? 1 : 2;
+    if (my_adventures() - trip_adventures < remaining) {
+        print("Skipping the Lucky! Fishy refresh: " + my_adventures() + " adventure(s) cannot pay "
+            + trip_adventures + " for the trip and still cover " + remaining
+            + " projected pearl fight(s).", "yellow");
+        return false;
+    }
+
+    int adventure_cost = trip_adventures * leg2_fishy_value_of_adventure();
+    int tea_value = leg2_lucky_trip_tea_value(remaining);
+    if (!lucky_source_cost_ok(0, adventure_cost, tea_value)) {
+        print("Skipping the Lucky! Fishy refresh: " + trip_adventures + " adventure(s) at "
+            + leg2_fishy_value_of_adventure() + " Meat cost more than the " + tea_value
+            + " Meat of Gill tea it would replace.", "yellow");
+        return false;
+    }
+
+    item [slot] snapshot = equipment_snapshot();
+    int adventures_before = my_adventures();
+    boolean tripped = false;
+    try {
+        // A worn Peridot of Peril can turn the visit into its monster-select choice.
+        item peridot = to_item("Peridot of Peril");
+        if (peridot != $item[none] && have_equipped(peridot)) cli_execute("unequip " + peridot);
+        if (!boolean_modifier("Adventure Underwater")) maximize("sea, -tie", false);
+        if (!can_adventure(BRINIER_DEEPERS)) {
+            print("Cannot reach " + BRINIER_DEEPERS + " for the Lucky! Fishy refresh; "
+                + "no Lucky! source was spent.", "yellow");
+            return false;
+        }
+        if (!acquire_leg2_lucky(adventure_cost, tea_value)) {
+            print("No Lucky! source worked for the Fishy refresh; falling back.", "yellow");
+            return false;
+        }
+
+        print("Taking Lucky! to " + BRINIER_DEEPERS + " for The Haggling (+"
+            + LUCKY_FISHY_TURNS + " Fishy).", "teal");
+        set_property(INTERNAL + "leg2LuckyFishyTrips", "" + (leg2_lucky_fishy_trips_used() + 1));
+        tripped = true;
+        // A wandering monster can preempt the lucky noncombat; allow one more visit.
+        int visits = 0;
+        while (have_effect(lucky_effect()) > 0 && visits < 2) {
+            if (!adventure(1, BRINIER_DEEPERS)) {
+                abort("Lucky! Fishy refresh adventure failed at " + BRINIER_DEEPERS + ".");
+            }
+            visits = visits + 1;
+        }
+    } finally {
+        restore_equipment(snapshot);
+    }
+    if (!tripped) return false;
+
+    int fishy_gain = have_effect($effect[Fishy]) - fishy_before;
+    print("Lucky! Fishy refresh spent " + (adventures_before - my_adventures())
+        + " adventure(s); Fishy " + fishy_before + " -> " + have_effect($effect[Fishy]) + ".",
+        fishy_gain > 0 ? "green" : "yellow");
+    if (have_effect(lucky_effect()) > 0) {
+        print("Lucky! is still active after the Haggling trip; the next Dive Bar or Madness "
+            + "Reef visit may spend it on a noncombat.", "yellow");
+    }
+    return have_effect($effect[Fishy]) > 1;
+}
+
+// Something cheaper than a Haggling trip that only fires once Fishy is fully gone.
+boolean leg2_free_fishy_source_ready() {
+    if (available_amount(FISHY_PIPE) > 0 && !get_property("_fishyPipeUsed").to_boolean()) return true;
+    if (lutz_fishy_available()) return true;
+    return leg2_bofa_fishy_available();
+}
+
 void ensure_leg2_fishy() {
-    if (have_effect($effect[Fishy]) > 0) return;
+    int fishy_now = have_effect($effect[Fishy]);
+    if (fishy_now > 1) return;
+    if (fishy_now == 1) {
+        // Refresh on the last turn: The Haggling then costs one adventure, not two.
+        if (!leg2_free_fishy_source_ready()) try_leg2_lucky_fishy();
+        return;
+    }
 
     if (available_amount(FISHY_PIPE) > 0 && !get_property("_fishyPipeUsed").to_boolean()) {
         print("Using fishy pipe for Leg2 pearl farming.", "teal");
@@ -3338,6 +3627,8 @@ void ensure_leg2_fishy() {
     if (have_effect($effect[Fishy]) > 0) return;
 
     if (try_leg2_bofa_fishy()) return;
+    if (try_leg2_lucky_fishy()) return;
+    if (have_effect($effect[Fishy]) > 0) return;
 
     ensure_inventory_item(FISHY_TEA, 1, pref_int("leg2GillTeaMaxPrice", 100000), "Leg2 Fishy");
     use(1, FISHY_TEA);
@@ -3834,6 +4125,7 @@ boolean maybe_preconsume_leg2_fishy_topup() {
     int projected_combats = projected_leg2_pearl_combats();
     int cheap_turns = cheap_fishy_turns_available();
     int bofa_turns = leg2_bofa_fishy_projected_turns();
+    int lucky_turns = leg2_lucky_fishy_projected_turns();
     int deficit = max(0, projected_combats - cheap_turns);
     if (deficit <= 0) {
         print("No paid Fishy top-up is projected before Leg2 consume: "
@@ -3844,6 +4136,12 @@ boolean maybe_preconsume_leg2_fishy_topup() {
         print("Skipping paid pre-consume Fishy top-up: Seal Clubber BOFA can cover "
             + deficit + " projected Fishy turn(s) with up to " + bofa_turns
             + " turn(s) available from Monodent some fish.", "green");
+        return false;
+    }
+    if (bofa_turns + lucky_turns >= deficit) {
+        print("Skipping paid pre-consume Fishy top-up: BOFA (" + bofa_turns + ") plus Lucky! "
+            + "Haggling refreshes (" + lucky_turns + ") can cover " + deficit
+            + " projected Fishy turn(s).", "green");
         return false;
     }
 

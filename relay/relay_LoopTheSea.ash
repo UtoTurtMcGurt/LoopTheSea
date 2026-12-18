@@ -284,6 +284,10 @@ void save_all(string [string] fields) {
     save_bool(fields, LOOP_PREF + "leg2UseBofaFishy");
     save_string(fields, LOOP_PREF + "leg2BofaFishyMaxAttempts");
     save_string(fields, LOOP_PREF + "leg2BofaFishyLocation");
+    save_bool(fields, LOOP_PREF + "leg2UseLuckyFishy");
+    save_string(fields, LOOP_PREF + "leg2LuckyFishySources");
+    save_string(fields, LOOP_PREF + "leg2LuckyFishyCloverMaxPrice");
+    save_string(fields, LOOP_PREF + "leg2LuckyFishyMaxTrips");
     save_bool(fields, LOOP_PREF + "leg2UsePressureConsumables");
     save_bool(fields, LOOP_PREF + "leg2UseResistanceBuffs");
     save_bool(fields, LOOP_PREF + "leg2UseResistancePotionRescue");
@@ -417,6 +421,10 @@ void write_leg2_pearl_section() {
     write_bool(LOOP_PREF + "leg2UseBofaFishy", "Use BOFA Fishy", "Seal Clubber Monodent some fish routing where available.");
     write_number(LOOP_PREF + "leg2BofaFishyMaxAttempts", "BOFA Fishy attempts", "Maximum Just the Facts Fishy attempts.");
     write_text(LOOP_PREF + "leg2BofaFishyLocation", "BOFA Fishy location", "Usually Shadow Rift for the Seal Clubber Monodent route.");
+    write_bool(LOOP_PREF + "leg2UseLuckyFishy", "Use Lucky! Haggling Fishy", "Before Gill tea: Lucky! then The Brinier Deepers for 20 Fishy turns per adventure.");
+    write_text(LOOP_PREF + "leg2LuckyFishySources", "Lucky! sources", "Comma list, tried in order: SAXOPHONE, HEARTSTONE, SCEPTER, CLOVER, PILLKEEPER, HERMIT, MALL.");
+    write_number(LOOP_PREF + "leg2LuckyFishyCloverMaxPrice", "Mall clover cap", "0 disables mall 11-leaf clovers for the Haggling trip.");
+    write_number(LOOP_PREF + "leg2LuckyFishyMaxTrips", "Haggling trips per day", "Daily cap on Lucky! Fishy refresh trips.");
     write_bool(LOOP_PREF + "leg2UsePressureConsumables", "Use pressure consumables", "Fastjuice, salt, cartilage, razor where configured.");
     write_bool(LOOP_PREF + "leg2UseResistanceBuffs", "Use resistance buffs", "Low-cost resistance support for pearl zones.");
     write_bool(LOOP_PREF + "leg2UseResistancePotionRescue", "Use resistance potion rescue", "Buy/apply low-cost rescue potions if outfit is short.");
