@@ -8,6 +8,7 @@ Usage:
   LoopTheSea sim
   LoopTheSea preflight
   LoopTheSea breakfast
+  LoopTheSea leg1farm
   LoopTheSea leg1
   LoopTheSea leg1full
   LoopTheSea leg1rollover
@@ -349,6 +350,10 @@ void reset_checkpoints_for_new_day() {
 
     set_property(INTERNAL + "checkpointDate", today);
     set_property(INTERNAL + "initialGarboDone", "false");
+    set_property(INTERNAL + "leg1PreFarmGarboDone", "false");
+    set_property(INTERNAL + "leg1FarmDone", "false");
+    set_property(INTERNAL + "leg2PreFarmGarboDone", "false");
+    set_property(INTERNAL + "leg2FarmDone", "false");
     set_property(INTERNAL + "leg1Complete", "false");
     set_property(INTERNAL + "underTheSeaComplete", "false");
     set_property(INTERNAL + "leg2Complete", "false");
@@ -454,6 +459,18 @@ boolean recover_garbo_digitize_mismatch(string phase) {
     return true;
 }
 
+// A nobarf run stops before the farming turns, so it never counts as the full Leg1 run.
+boolean full_garbo_ascend_completed() {
+    string completed = get_property("_garboCompleted").to_lower_case();
+    return completed.contains_text("garbo") && completed.contains_text("ascend")
+        && !completed.contains_text("nobarf");
+}
+
+boolean nobarf_garbo_completed() {
+    string completed = get_property("_garboCompleted").to_lower_case();
+    return completed.contains_text("garbo") && completed.contains_text("nobarf");
+}
+
 boolean run_garbo_with_digitize_recovery(string phase, string command,
     boolean recovery_enabled, int max_recoveries) {
     int recoveries = 0;
@@ -466,9 +483,8 @@ boolean run_garbo_with_digitize_recovery(string phase, string command,
             ? cli_execute("try; " + command)
             : cli_execute(command);
         if (ok && !garbo_digitize_mismatch_failure()) {
-            string completed = get_property("_garboCompleted").to_lower_case();
             boolean initial_checkpoint = get_property(INTERNAL + "initialGarboDone").to_boolean()
-                || (completed.contains_text("garbo") && completed.contains_text("ascend"));
+                || full_garbo_ascend_completed();
             if (phase.to_lower_case() == "initial"
                 && !initial_checkpoint) {
                 print("Initial Garbo returned without setting the external _garboCompleted checkpoint.",
@@ -1238,10 +1254,37 @@ string leg2_lucky_fishy_detail() {
         + "; projected=" + leg2_lucky_fishy_projected_turns() + " turn(s)";
 }
 
+string farm_step_command(string leg, string step) {
+    return trim_string(pref_string(leg + step + "Command", ""));
+}
+
+void print_farm_step_config(string leg) {
+    string garbo_command = farm_step_command(leg, "PreFarmGarbo");
+    string farm_command = farm_step_command(leg, "Farm");
+    print("Configured " + leg + " farm steps: pre-farm Garbo=\""
+        + (garbo_command == "" ? "(skip)" : garbo_command) + "\"; farm=\""
+        + (farm_command == "" ? "(skip)" : farm_command) + "\"");
+}
+
+// Any other Garbo run here would spend the turns meant for the farm command, and in Leg1
+// would be mistaken for the full Garbo run.
+void validate_pre_farm_garbo_command(string leg) {
+    string command = farm_step_command(leg, "PreFarmGarbo").to_lower_case();
+    if (command.contains_text("garbo") && !command.contains_text("nobarf")) {
+        abort(PREF + leg + "PreFarmGarboCommand must include nobarf. Current value: " + command + ".");
+    }
+}
+
 boolean initial_garbo_completed() {
     if (get_property(INTERNAL + "initialGarboDone").to_boolean()) return true;
-    string completed = get_property("_garboCompleted").to_lower_case();
-    return completed.contains_text("garbo") && completed.contains_text("ascend");
+    return full_garbo_ascend_completed();
+}
+
+// Garbo blanks _garboCompleted when it starts and fills it in when it finishes. After the
+// pre-farm step, a filled value means no later Garbo run stopped partway.
+boolean planned_full_garbo_ready() {
+    return get_property(INTERNAL + "leg1PreFarmGarboDone").to_boolean()
+        && get_property("_garboCompleted") != "";
 }
 
 boolean initial_garbo_activity_today() {
@@ -1266,6 +1309,7 @@ string initial_garbo_activity_summary() {
 
 void require_clean_initial_garbo_launch() {
     if (initial_garbo_completed()) return;
+    if (planned_full_garbo_ready()) return;
     if (!initial_garbo_activity_today()) return;
     if (pref_bool("allowPartialInitialGarboRetry", false)) {
         print("Initial Garbo retry guard is overridden by "
@@ -1449,6 +1493,12 @@ void status() {
         + "; rollover=" + get_property(INTERNAL + "leg2RolloverDone"));
     print("Leg1 rollover checkpoints: hook=" + get_property(INTERNAL + "leg1RolloverHookDone")
         + "; rollover=" + get_property(INTERNAL + "leg1RolloverDone"));
+    print("Farm step checkpoints: Leg1 pre-farm Garbo=" + get_property(INTERNAL + "leg1PreFarmGarboDone")
+        + ", farm=" + get_property(INTERNAL + "leg1FarmDone")
+        + "; Leg2 pre-farm Garbo=" + get_property(INTERNAL + "leg2PreFarmGarboDone")
+        + ", farm=" + get_property(INTERNAL + "leg2FarmDone"));
+    print_farm_step_config("leg1");
+    print_farm_step_config("leg2");
     print("Configured initial Garbo: run=" + pref_bool("runInitialGarbo", false)
         + "; command=\"" + pref_string("initialGarboCommand", "garbo ascend") + "\""
         + "; preserve Fishy pipe/Lutz=" + pref_bool("preserveInitialGarboFishy", true)
@@ -2157,6 +2207,10 @@ void sim_context() {
 void preflight() {
     prepare_loop_state();
     print("LoopTheSea preflight", "blue");
+    foreach leg in $strings[leg1, leg2] {
+        validate_pre_farm_garbo_command(leg);
+        print_farm_step_config(leg);
+    }
     print_leg1_pearl_route_advice();
     string route = resolve_leg1_pearl_route();
     if (route == "ORGAN_LOCK") {
@@ -2171,6 +2225,164 @@ void preflight() {
     }
     print_postrun_pearl_report();
     print("LoopTheSea preflight complete.", "green");
+}
+
+record fishy_guard {
+    boolean active;
+    int pipes;
+    string lutz_used;
+    string closet_satisfaction;
+    string storage_satisfaction;
+};
+
+// Hide the fishy pipe and Lutz from Leg1 commands so pearl farming can still use them.
+fishy_guard protect_leg1_fishy(string context) {
+    fishy_guard guard;
+    guard.active = pref_bool("preserveInitialGarboFishy", true);
+    if (!guard.active) return guard;
+
+    guard.lutz_used = get_property("_skateBuff1");
+    guard.closet_satisfaction = get_property("autoSatisfyWithCloset");
+    guard.storage_satisfaction = get_property("autoSatisfyWithStorage");
+    guard.pipes = item_amount(FISHY_PIPE);
+    if (guard.pipes > 0 && !put_closet(guard.pipes, FISHY_PIPE)) {
+        abort("Unable to closet " + guard.pipes + " " + FISHY_PIPE + " before " + context + ".");
+    }
+    if (item_amount(FISHY_PIPE) > 0) {
+        abort("Fishy protection for " + context + " left " + item_amount(FISHY_PIPE)
+            + " inventory " + FISHY_PIPE + ".");
+    }
+
+    set_property("autoSatisfyWithCloset", "false");
+    set_property("autoSatisfyWithStorage", "false");
+    set_property("_skateBuff1", "true");
+    print("Preserving the Fishy pipe and Lutz during " + context
+        + (have_effect($effect[Fishy]) > 0
+            ? "; existing Fishy remains available to it."
+            : "."), "teal");
+    return guard;
+}
+
+boolean restore_leg1_fishy(fishy_guard guard, string context) {
+    if (!guard.active) return true;
+
+    set_property("_skateBuff1", guard.lutz_used);
+    set_property("autoSatisfyWithCloset", guard.closet_satisfaction);
+    set_property("autoSatisfyWithStorage", guard.storage_satisfaction);
+
+    boolean restored = guard.pipes == 0 || take_closet(guard.pipes, FISHY_PIPE);
+    print("Restored Fishy availability after " + context + ": pipe="
+        + (guard.pipes == 0 ? "not moved" : restored)
+        + "; _skateBuff1=" + get_property("_skateBuff1") + ".", "teal");
+    return restored && item_amount(FISHY_PIPE) >= guard.pipes;
+}
+
+void recover_before_step(string context);
+
+void require_farm_step_state(string context) {
+    if (!king_liberated() || !can_interact()) abort(context + " requires aftercore.");
+    if (my_inebriety() > inebriety_limit()) abort(context + " refuses to run while overdrunk.");
+    if (current_round() != 0 || handling_choice()) {
+        abort(context + " found an open fight or choice. Resolve it, then rerun.");
+    }
+}
+
+void run_pre_farm_garbo(string leg) {
+    string command = farm_step_command(leg, "PreFarmGarbo");
+    if (command == "") return;
+
+    string flag = INTERNAL + leg + "PreFarmGarboDone";
+    string context = leg + " pre-farm Garbo";
+    if (get_property(flag).to_boolean()) {
+        print(context + " is already complete.", "green");
+        return;
+    }
+    validate_pre_farm_garbo_command(leg);
+    boolean nobarf = command.to_lower_case().contains_text("nobarf");
+    if (nobarf && nobarf_garbo_completed()) {
+        print(context + " is already complete from the external _garboCompleted checkpoint.", "teal");
+        set_property(flag, "true");
+        return;
+    }
+
+    boolean first_leg = leg == "leg1";
+    require_farm_step_state(context);
+    if (first_leg) require_clean_initial_garbo_launch();
+    recover_before_step(context);
+
+    string recovery = first_leg ? "initialGarbo" : "leg2Garbo";
+    fishy_guard guard;
+    if (first_leg) guard = protect_leg1_fishy(context);
+    boolean fishy_restored = true;
+    try {
+        // nobarf may finish without spending a turn, and normally leaves turns behind.
+        if (!run_garbo_with_digitize_recovery(context, command,
+            pref_bool(recovery + "RecoverDigitizeMismatch", true),
+            pref_int(recovery + "RecoveryRetries", 2))) {
+            abort("Command failed: " + command);
+        }
+    } finally {
+        fishy_restored = restore_leg1_fishy(guard, context);
+    }
+    if (!fishy_restored) abort(context + " finished, but the " + FISHY_PIPE + " was not restored.");
+    if (nobarf && !nobarf_garbo_completed()) {
+        abort(context + " returned without setting _garboCompleted. Check the log before rerunning.");
+    }
+
+    set_property(flag, "true");
+    profit_marker(leg + "_prefarm_garbo_done");
+}
+
+void run_farm_command(string leg) {
+    string command = farm_step_command(leg, "Farm");
+    if (command == "") return;
+
+    string flag = INTERNAL + leg + "FarmDone";
+    string context = leg + " farm command";
+    if (get_property(flag).to_boolean()) {
+        print(context + " is already complete.", "green");
+        return;
+    }
+
+    require_farm_step_state(context);
+    recover_before_step(context);
+    int adventures_before = my_adventures();
+    fishy_guard guard;
+    if (leg == "leg1") guard = protect_leg1_fishy(context);
+    boolean fishy_restored = true;
+    try {
+        run_cli(command);
+    } finally {
+        fishy_restored = restore_leg1_fishy(guard, context);
+    }
+    if (!fishy_restored) abort(context + " finished, but the " + FISHY_PIPE + " was not restored.");
+    if (current_round() != 0 || handling_choice()) {
+        abort(context + " left a fight or choice open. Resolve it, then rerun.");
+    }
+
+    set_property(flag, "true");
+    print(context + " complete. Adventures " + adventures_before + " -> " + my_adventures() + ".", "green");
+    profit_marker(leg + "_farm_done");
+}
+
+void run_leg1_farm_steps() {
+    if (farm_step_command("leg1", "PreFarmGarbo") == "" && farm_step_command("leg1", "Farm") == "") return;
+    if (initial_garbo_completed()) {
+        print("Full Leg1 Garbo is already complete; skipping the Leg1 farm steps.", "teal");
+        return;
+    }
+    run_pre_farm_garbo("leg1");
+    run_farm_command("leg1");
+}
+
+void run_leg2_farm_steps() {
+    if (farm_step_command("leg2", "PreFarmGarbo") == "" && farm_step_command("leg2", "Farm") == "") return;
+    if (get_property(INTERNAL + "leg2GarboDone").to_boolean()) {
+        print("Leg2 Garbo is already complete; skipping the Leg2 farm steps.", "teal");
+        return;
+    }
+    run_pre_farm_garbo("leg2");
+    run_farm_command("leg2");
 }
 
 void maybe_run_initial_garbo() {
@@ -2189,34 +2401,8 @@ void maybe_run_initial_garbo() {
         abort("Initial Garbo is enabled, but you are already overdrunk.");
     }
 
-    boolean preserve_fishy = pref_bool("preserveInitialGarboFishy", true);
-    int protected_pipe_count = 0;
-    string previous_lutz_used = get_property("_skateBuff1");
-    string previous_closet_satisfaction = get_property("autoSatisfyWithCloset");
-    string previous_storage_satisfaction = get_property("autoSatisfyWithStorage");
-
-    if (preserve_fishy) {
-        protected_pipe_count = item_amount(FISHY_PIPE);
-        if (protected_pipe_count > 0
-            && !put_closet(protected_pipe_count, FISHY_PIPE)) {
-            abort("Unable to closet " + protected_pipe_count + " " + FISHY_PIPE
-                + " before initial Garbo.");
-        }
-        if (item_amount(FISHY_PIPE) > 0) {
-            abort("Initial Garbo Fishy protection left " + item_amount(FISHY_PIPE)
-                + " inventory " + FISHY_PIPE + ".");
-        }
-
-        set_property("autoSatisfyWithCloset", "false");
-        set_property("autoSatisfyWithStorage", "false");
-        set_property("_skateBuff1", "true");
-        print("Preserving the Fishy pipe and Lutz during initial Garbo"
-            + (have_effect($effect[Fishy]) > 0
-                ? "; existing Fishy remains available to Garbo."
-                : "."), "teal");
-    }
-
-    boolean pipe_restored = true;
+    fishy_guard guard = protect_leg1_fishy("initial Garbo");
+    boolean fishy_restored = true;
     try {
         string command = pref_string("initialGarboCommand", "garbo ascend");
         if (!run_garbo_with_digitize_recovery("initial", command,
@@ -2225,22 +2411,11 @@ void maybe_run_initial_garbo() {
             abort("Command failed: " + command);
         }
     } finally {
-        if (preserve_fishy) {
-            set_property("_skateBuff1", previous_lutz_used);
-            set_property("autoSatisfyWithCloset", previous_closet_satisfaction);
-            set_property("autoSatisfyWithStorage", previous_storage_satisfaction);
-
-            if (protected_pipe_count > 0) {
-                pipe_restored = take_closet(protected_pipe_count, FISHY_PIPE);
-            }
-            print("Restored initial Garbo Fishy availability: pipe="
-                + (protected_pipe_count == 0 ? "not moved" : pipe_restored)
-                + "; _skateBuff1=" + get_property("_skateBuff1") + ".", "teal");
-        }
+        fishy_restored = restore_leg1_fishy(guard, "initial Garbo");
     }
-    if (!pipe_restored || item_amount(FISHY_PIPE) < protected_pipe_count) {
+    if (!fishy_restored) {
         abort("Initial Garbo completed, but LoopTheSea could not restore "
-            + protected_pipe_count + " inventory " + FISHY_PIPE + ".");
+            + guard.pipes + " inventory " + FISHY_PIPE + ".");
     }
 
     set_property(INTERNAL + "initialGarboDone", "true");
@@ -2265,6 +2440,7 @@ void leg1() {
     prepare_loop_state();
     profit_marker("leg1_start");
     loop_breakfast();
+    run_leg1_farm_steps();
     maybe_run_initial_garbo();
     require_initial_garbo_checkpoint();
     profit_marker("leg1_initial_garbo_done");
@@ -2281,6 +2457,19 @@ void leg1() {
     profit_marker("leg1_done");
     profit_recap();
     print("Leg1 checkpoint complete. Stop here for manual Valhalla and 11,037 Leagues ascension.", "green");
+}
+
+// Staged test: stop before the full Garbo run. leg1 or leg1full resumes from here.
+void leg1_farm() {
+    prepare_loop_state();
+    if (farm_step_command("leg1", "PreFarmGarbo") == "" && farm_step_command("leg1", "Farm") == "") {
+        abort("Set " + PREF + "leg1PreFarmGarboCommand or " + PREF + "leg1FarmCommand first.");
+    }
+    profit_marker("leg1_start");
+    loop_breakfast();
+    run_leg1_farm_steps();
+    print("Leg1 farm steps finished with " + my_adventures()
+        + " adventure(s) left. Run `LoopTheSea leg1full` to continue with the full Garbo run.", "green");
 }
 
 void leg1_full() {
@@ -2610,6 +2799,10 @@ string afterlife_visit_key() {
 void mark_ascension_complete() {
     set_property(INTERNAL + "checkpointDate", today_to_string());
     set_property(INTERNAL + "initialGarboDone", "false");
+    set_property(INTERNAL + "leg1PreFarmGarboDone", "false");
+    set_property(INTERNAL + "leg1FarmDone", "false");
+    set_property(INTERNAL + "leg2PreFarmGarboDone", "false");
+    set_property(INTERNAL + "leg2FarmDone", "false");
     set_property(INTERNAL + "leg1Complete", "false");
     set_property(INTERNAL + "underTheSeaComplete", "false");
     set_property(INTERNAL + "leg2Complete", "false");
@@ -4057,15 +4250,15 @@ void cure_beaten_up_for_context(string context) {
     }
 }
 
-void recover_for_leg2_garbo() {
-    cure_beaten_up_for_context("Leg2 Garbo");
+void recover_before_step(string context) {
+    cure_beaten_up_for_context(context);
     if (my_hp() < my_maxhp()) {
-        print("Recovering HP before Leg2 Garbo: " + my_hp()
+        print("Recovering HP before " + context + ": " + my_hp()
             + "/" + my_maxhp() + ".", "teal");
         restore_hp(my_maxhp());
     }
     if (my_hp() <= 0 || have_effect($effect[Beaten Up]) > 0) {
-        abort("Leg2 Garbo recovery failed.");
+        abort(context + " recovery failed.");
     }
 }
 
@@ -4451,7 +4644,7 @@ void run_leg2_garbo() {
     }
 
     profit_marker("leg2_garbo_start");
-    recover_for_leg2_garbo();
+    recover_before_step("Leg2 Garbo");
     string command = pref_string("leg2GarboCommand", "garbo");
     if (command.to_lower_case() == "garbo cowo") {
         command = "garbo farmingMethod=cowo";
@@ -5115,6 +5308,7 @@ void finish_leg2_rollover() {
 
     run_leg2_breakfast_sweep();
     run_leg2_rollover_hook();
+    run_leg2_farm_steps();
     run_leg2_garbo();
     run_leg2_late_daily_sweep();
     run_leg2_final_nightcap();
@@ -5432,6 +5626,10 @@ void full_day() {
 void reset_checkpoints() {
     set_property(INTERNAL + "checkpointDate", today_to_string());
     set_property(INTERNAL + "initialGarboDone", "false");
+    set_property(INTERNAL + "leg1PreFarmGarboDone", "false");
+    set_property(INTERNAL + "leg1FarmDone", "false");
+    set_property(INTERNAL + "leg2PreFarmGarboDone", "false");
+    set_property(INTERNAL + "leg2FarmDone", "false");
     set_property(INTERNAL + "leg1Complete", "false");
     set_property(INTERNAL + "underTheSeaComplete", "false");
     set_property(INTERNAL + "leg2Complete", "false");
@@ -5464,10 +5662,11 @@ void reset_checkpoints() {
 }
 
 void help() {
-    print("Usage: LoopTheSea status | sim | preflight | breakfast | leg1 | leg1full | leg1rollover | ascend preflight | ascend | undersea | leg2 | postrun | rollover | run | fullday | reset", "teal");
+    print("Usage: LoopTheSea status | sim | preflight | breakfast | leg1farm | leg1 | leg1full | leg1rollover | ascend preflight | ascend | undersea | leg2 | postrun | rollover | run | fullday | reset", "teal");
     print("Today-full Leg1 path: run `LoopTheSea leg1full`.", "teal");
     print("Today-full Leg2 path after manual ascension: run `LoopTheSea leg2`.", "teal");
     print("Hands-off path: run `LoopTheSea fullday` after setting " + PREF + "ascendEnabled=true.", "teal");
+    print("Staged Leg1 test: `LoopTheSea leg1farm` stops after the farm command, before the full Garbo run.", "teal");
     print("Manual Garbo path: run `garbo ascend`, then `LoopTheSea leg1`.", "teal");
     print("Optional: set " + PREF + "runInitialGarbo=true to let `LoopTheSea run` start with garbo ascend.", "teal");
     print("Optional: set " + PREF + "leg2RunAfterUnderSea=true to let `LoopTheSea run` continue into Leg2 farming.", "teal");
@@ -5493,6 +5692,9 @@ void main(string input) {
         case "leg1":
         case "postgarbo":
             leg1();
+            return;
+        case "leg1farm":
+            leg1_farm();
             return;
         case "leg1full":
         case "fullleg1":

@@ -236,6 +236,8 @@ void save_all(string [string] fields) {
     save_bool(fields, LOOP_PREF + "stopAfterLeg1");
     save_bool(fields, LOOP_PREF + "leg2RunAfterUnderSea");
     save_string(fields, LOOP_PREF + "initialGarboCommand");
+    save_string(fields, LOOP_PREF + "leg1PreFarmGarboCommand");
+    save_string(fields, LOOP_PREF + "leg1FarmCommand");
 
     save_bool(fields, LOOP_PREF + "ascendEnabled");
     save_string(fields, LOOP_PREF + "ascensionType");
@@ -302,6 +304,8 @@ void save_all(string [string] fields) {
     save_string(fields, LOOP_PREF + "leg2PearlFamiliarMode");
     save_bool(fields, LOOP_PREF + "leg2GarboAfterPearls");
     save_string(fields, LOOP_PREF + "leg2GarboCommand");
+    save_string(fields, LOOP_PREF + "leg2PreFarmGarboCommand");
+    save_string(fields, LOOP_PREF + "leg2FarmCommand");
     save_bool(fields, LOOP_PREF + "leg2RequireGarboSpendAllTurns");
     save_bool(fields, LOOP_PREF + "leg2RunBreakfastSweep");
     save_bool(fields, LOOP_PREF + "leg2RunLateDailySweep");
@@ -356,6 +360,8 @@ void apply_alpha_defaults() {
 void write_run_flow_section() {
     writeln("<fieldset><legend>Run Flow and Safety</legend>");
     write_bool(LOOP_PREF + "runInitialGarbo", "Run initial Garbo", "Let LoopTheSea start Leg1 with the configured initial Garbo command.");
+    write_text(LOOP_PREF + "leg1PreFarmGarboCommand", "Leg1 pre-farm Garbo", "Optional. Runs before the farm command and must include nobarf, such as garbo nobarf ascend. Blank skips it.");
+    write_text(LOOP_PREF + "leg1FarmCommand", "Leg1 farm command", "Optional. Any KoLmafia command; it should leave turns for the Garbo run that follows. Blank skips it.");
     write_text(LOOP_PREF + "initialGarboCommand", "Initial Garbo command", "Usually garbo ascend.");
     write_bool(LOOP_PREF + "preserveInitialGarboFishy", "Preserve Fishy during initial Garbo", "Hide Fishy pipe/Lutz availability from initial Garbo where possible.");
     write_bool(LOOP_PREF + "allowPartialInitialGarboRetry", "Allow partial initial Garbo retry", "Advanced recovery option after a failed or interrupted Garbo.");
@@ -441,6 +447,8 @@ void write_leg2_finish_section() {
     write_bool(LOOP_PREF + "leg2AllowBoozeConsume", "Allow booze consume", "Permit booze in Leg2 consume.");
     write_bool(LOOP_PREF + "leg2AllowRiskyConsume", "Allow risky consume", "Leave false for public alpha.");
     write_select(LOOP_PREF + "leg2PearlFamiliarMode", "Pearl familiar mode", "AUTO chooses from available familiar plans.", "AUTO|Urchin Urchin|Hobo Monkey|Grouper Groupie|none");
+    write_text(LOOP_PREF + "leg2PreFarmGarboCommand", "Leg2 pre-farm Garbo", "Optional. Runs before the farm command and must include nobarf, such as garbo nobarf. Blank skips it.");
+    write_text(LOOP_PREF + "leg2FarmCommand", "Leg2 farm command", "Optional. Any KoLmafia command; it should leave turns for the Garbo run that follows. Blank skips it.");
     write_bool(LOOP_PREF + "leg2GarboAfterPearls", "Run Garbo after pearls", "Spend remaining Leg2 turns with Garbo.");
     write_text(LOOP_PREF + "leg2GarboCommand", "Leg2 Garbo command", "Usually garbo. For Coral Corral farming use garbo farmingMethod=cowo.");
     write_bool(LOOP_PREF + "leg2RequireGarboSpendAllTurns", "Require Garbo spend-all", "Abort if Leg2 Garbo leaves turns unexpectedly.");

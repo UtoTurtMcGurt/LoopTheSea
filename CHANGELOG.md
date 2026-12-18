@@ -13,3 +13,4 @@
 - Reordered Leg2 rollover so expanded organs are consumed before a guarded, attack-only overflow burn, while wet dates remain reserved until all profitable turns are spent.
 - Added a Lucky! Haggling Fishy refresh for Leg2 pearl farming (The Brinier Deepers, 20 Fishy per adventure) that runs before the Gill tea fallback, with configurable Lucky! sources.
 - Hardened pearl combat detection against stale KoLmafia combat markers and added inexpensive Muscle fallback potions for short Leg1 routes.
+- Added optional pre-farm `garbo nobarf` and farm-command steps to each leg, plus `LoopTheSea leg1farm` to stop before the full Garbo run. A nobarf run no longer counts as the full Leg1 Garbo run.

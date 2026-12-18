@@ -28,6 +28,8 @@ items, nice-to-have support, and optional miscellany before running the loop.
 ```text
 loopTheSea_runInitialGarbo
 loopTheSea_initialGarboCommand
+loopTheSea_leg1PreFarmGarboCommand
+loopTheSea_leg1FarmCommand
 loopTheSea_profitTrackingEnabled
 loopTheSea_profitTrackingRequired
 loopTheSea_profitTrackingRecap
@@ -40,6 +42,8 @@ loopTheSea_leg1PearlManualCheckpoint
 loopTheSea_leg2PearlMode
 loopTheSea_leg2PearlTargetCount
 loopTheSea_leg2PearlBuffer
+loopTheSea_leg2PreFarmGarboCommand
+loopTheSea_leg2FarmCommand
 loopTheSea_leg2GarboAfterPearls
 loopTheSea_leg2GarboCommand
 loopTheSea_allowOverdrunkRollover
@@ -48,6 +52,38 @@ loopTheSea_leg2PrepareRollover
 loopTheSea_leg2UseWetDatesRollover
 loopTheSea_leg2OverflowTurnBurnLocation
 ```
+
+## Farm Steps
+
+Each leg can run `garbo nobarf` and then any farm command before its full Garbo
+run. All four settings are blank by default, and blank skips the step.
+
+```text
+loopTheSea_leg1PreFarmGarboCommand = garbo nobarf ascend
+loopTheSea_leg1FarmCommand = <any KoLmafia command>
+loopTheSea_leg2PreFarmGarboCommand = garbo nobarf
+loopTheSea_leg2FarmCommand = <any KoLmafia command>
+```
+
+- Leg1: breakfast, pre-farm Garbo, farm command, `initialGarboCommand`, then the
+  pearl route and ascension prep.
+- Leg2: UnderTheSea, consume, pearls, breakfast sweep, `leg2RolloverCommand`,
+  pre-farm Garbo, farm command, `leg2GarboCommand`, then late dailies, nightcap
+  and rollover prep.
+
+The pre-farm Garbo command must include `nobarf`. The farm command should leave
+the turns you want for the full Garbo run. LoopTheSea restores HP before each
+step, but the farm command must choose its own gear. In Leg1 the Fishy pipe and
+Lutz stay protected, and KoLmafia will not pull items from the closet or storage
+while these steps run, unless `loopTheSea_preserveInitialGarboFishy` is false.
+
+If `leg2RolloverCommand` already runs your farm command, clear it when you set
+`leg2FarmCommand`; otherwise both run.
+
+`LoopTheSea leg1farm` runs Leg1 through the farm command and stops before the
+full Garbo run. `LoopTheSea leg1full` then continues from there. Each step has
+its own checkpoint, so a rerun skips finished steps and repeats the one that
+stopped.
 
 ## Automated Ascension
 
