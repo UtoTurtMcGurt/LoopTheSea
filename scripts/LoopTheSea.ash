@@ -262,6 +262,8 @@ void initialize_defaults() {
     set_default("leg2ConsumeBeforePearls", "true");
     set_default("leg2ConsumeMode", "ALWAYS");
     set_default("leg2ConsumeCommand", "CONSUME ALL");
+    set_default("leg2ConsumeValue", "0");
+    set_default("leg1PreFarmConsumeValue", "0");
     set_default("leg2AllowBoozeConsume", "true");
     set_default("leg2AllowRiskyConsume", "false");
     set_default("leg2PearlFamiliarMode", "AUTO");
@@ -350,6 +352,8 @@ void reset_checkpoints_for_new_day() {
 
     set_property(INTERNAL + "checkpointDate", today);
     set_property(INTERNAL + "initialGarboDone", "false");
+    set_property(INTERNAL + "leg1PreFarmConsumeDone", "false");
+    set_property(INTERNAL + "leg1GarboLaunched", "false");
     set_property(INTERNAL + "leg1PreFarmGarboDone", "false");
     set_property(INTERNAL + "leg1FarmDone", "false");
     set_property(INTERNAL + "leg2PreFarmGarboDone", "false");
@@ -1258,10 +1262,50 @@ string farm_step_command(string leg, string step) {
     return trim_string(pref_string(leg + step + "Command", ""));
 }
 
+// Adventure value for one CONSUME run; 0 leaves CONSUME on valueOfAdventure.
+int consume_value(string key) {
+    string value = trim_string(pref_string(key, "0"));
+    if (!create_matcher("^[0-9]{1,7}$", value).find()) {
+        abort(PREF + key + " must be a whole number from 0 to 9999999, without commas. Current value: "
+            + value + ".");
+    }
+    return value.to_int();
+}
+
+// Never aborts, so status can still print a bad setting.
+string consume_value_label(string key) {
+    string value = trim_string(pref_string(key, "0"));
+    return create_matcher("^0+$", value).find() ? "0 (use valueOfAdventure)" : value;
+}
+
+string add_consume_value(string command, string key) {
+    int value = consume_value(key);
+    if (value <= 0) return command;
+    if (create_matcher("(^|\\s)VALUE(\\s|$)", command.to_upper_case()).find()) {
+        abort(PREF + key + " is set, but the command already includes VALUE: " + command
+            + ". Use only one of them.");
+    }
+    return command + " VALUE " + value;
+}
+
+void validate_consume_values() {
+    add_consume_value(pref_string("leg2ConsumeCommand", "CONSUME ALL"), "leg2ConsumeValue");
+    consume_value("leg1PreFarmConsumeValue");
+}
+
+boolean leg1_farm_steps_configured() {
+    return farm_step_command("leg1", "PreFarmGarbo") != ""
+        || farm_step_command("leg1", "Farm") != ""
+        || consume_value("leg1PreFarmConsumeValue") > 0;
+}
+
 void print_farm_step_config(string leg) {
     string garbo_command = farm_step_command(leg, "PreFarmGarbo");
     string farm_command = farm_step_command(leg, "Farm");
-    print("Configured " + leg + " farm steps: pre-farm Garbo=\""
+    print("Configured " + leg + " farm steps: "
+        + (leg == "leg1" ? "pre-farm CONSUME value="
+            + consume_value_label("leg1PreFarmConsumeValue").replace_string("use valueOfAdventure", "skip") + "; " : "")
+        + "pre-farm Garbo=\""
         + (garbo_command == "" ? "(skip)" : garbo_command) + "\"; farm=\""
         + (farm_command == "" ? "(skip)" : farm_command) + "\"");
 }
@@ -1287,6 +1331,14 @@ boolean planned_full_garbo_ready() {
         && get_property("_garboCompleted") != "";
 }
 
+// The pre-farm CONSUME sets the same daily flags Garbo does, so until LoopTheSea launches
+// Garbo after it, those flags are not a sign of a partial Garbo run.
+boolean only_planned_consume_activity() {
+    return get_property(INTERNAL + "leg1PreFarmConsumeDone").to_boolean()
+        && !get_property(INTERNAL + "leg1GarboLaunched").to_boolean()
+        && get_property("garboResultsDate") != today_to_string();
+}
+
 boolean initial_garbo_activity_today() {
     if (get_property("garboResultsDate") == today_to_string()) return true;
     if (get_property("_chocolatesUsed").to_int() > 0) return true;
@@ -1310,6 +1362,10 @@ string initial_garbo_activity_summary() {
 void require_clean_initial_garbo_launch() {
     if (initial_garbo_completed()) return;
     if (planned_full_garbo_ready()) return;
+    if (only_planned_consume_activity()) {
+        set_property(INTERNAL + "leg1GarboLaunched", "true");
+        return;
+    }
     if (!initial_garbo_activity_today()) return;
     if (pref_bool("allowPartialInitialGarboRetry", false)) {
         print("Initial Garbo retry guard is overridden by "
@@ -1407,6 +1463,7 @@ void print_postrun_pearl_report() {
         + "; mode=" + pref_string("leg2ConsumeMode", "ALWAYS")
         + "; done=" + get_property(INTERNAL + "leg2ConsumeDone")
         + "; command=\"" + pref_string("leg2ConsumeCommand", "CONSUME ALL") + "\""
+        + "; value=" + consume_value_label("leg2ConsumeValue")
         + "; allow booze=" + pref_bool("leg2AllowBoozeConsume", true)
         + "; allow risky=" + pref_bool("leg2AllowRiskyConsume", false));
     print("Leg2 pearl familiar: mode=" + pref_string("leg2PearlFamiliarMode", "AUTO")
@@ -1493,7 +1550,8 @@ void status() {
         + "; rollover=" + get_property(INTERNAL + "leg2RolloverDone"));
     print("Leg1 rollover checkpoints: hook=" + get_property(INTERNAL + "leg1RolloverHookDone")
         + "; rollover=" + get_property(INTERNAL + "leg1RolloverDone"));
-    print("Farm step checkpoints: Leg1 pre-farm Garbo=" + get_property(INTERNAL + "leg1PreFarmGarboDone")
+    print("Farm step checkpoints: Leg1 pre-farm CONSUME=" + get_property(INTERNAL + "leg1PreFarmConsumeDone")
+        + ", pre-farm Garbo=" + get_property(INTERNAL + "leg1PreFarmGarboDone")
         + ", farm=" + get_property(INTERNAL + "leg1FarmDone")
         + "; Leg2 pre-farm Garbo=" + get_property(INTERNAL + "leg2PreFarmGarboDone")
         + ", farm=" + get_property(INTERNAL + "leg2FarmDone"));
@@ -1573,6 +1631,7 @@ void status() {
         + "; mode=" + pref_string("leg2ConsumeMode", "ALWAYS")
         + "; done=" + get_property(INTERNAL + "leg2ConsumeDone")
         + "; command=\"" + pref_string("leg2ConsumeCommand", "CONSUME ALL") + "\""
+        + "; value=" + consume_value_label("leg2ConsumeValue")
         + "; allow booze=" + pref_bool("leg2AllowBoozeConsume", true)
         + "; allow risky=" + pref_bool("leg2AllowRiskyConsume", false));
     print("Leg2 pearl familiar: mode=" + pref_string("leg2PearlFamiliarMode", "AUTO")
@@ -2207,6 +2266,8 @@ void sim_context() {
 void preflight() {
     prepare_loop_state();
     print("LoopTheSea preflight", "blue");
+    validate_consume_values();
+    print("Leg2 pre-pearl consume value: " + consume_value_label("leg2ConsumeValue"));
     foreach leg in $strings[leg1, leg2] {
         validate_pre_farm_garbo_command(leg);
         print_farm_step_config(leg);
@@ -2365,12 +2426,59 @@ void run_farm_command(string leg) {
     profit_marker(leg + "_farm_done");
 }
 
+// Organ-expanding gear would let CONSUME fill past the limits Garbo plans with.
+void remove_organ_expanders(string context) {
+    if (my_familiar() == STOOPER) use_familiar($familiar[none]);
+    foreach worn in $slots[] {
+        item it = equipped_item(worn);
+        if (it == $item[none]) continue;
+        if (numeric_modifier(it, "Stomach Capacity") != 0
+            || numeric_modifier(it, "Liver Capacity") != 0
+            || numeric_modifier(it, "Spleen Capacity") != 0) {
+            print("Removing " + it + " before " + context + ".", "teal");
+            equip(worn, $item[none]);
+        }
+    }
+}
+
+void run_leg1_pre_farm_consume() {
+    if (consume_value("leg1PreFarmConsumeValue") <= 0) return;
+
+    string context = "leg1 pre-farm CONSUME";
+    if (get_property(INTERNAL + "leg1PreFarmConsumeDone").to_boolean()) {
+        print(context + " is already complete.", "green");
+        return;
+    }
+    if (get_property(INTERNAL + "leg1PreFarmGarboDone").to_boolean() || nobarf_garbo_completed()) {
+        print("Pre-farm Garbo already ran and handled the diet; skipping " + context + ".", "teal");
+        return;
+    }
+    require_farm_step_state(context);
+    // Stop before eating if Garbo already stopped partway today.
+    require_clean_initial_garbo_launch();
+    remove_organ_expanders(context);
+
+    int room = fullness_limit() - my_fullness() + inebriety_limit() - my_inebriety()
+        + spleen_limit() - my_spleen_use();
+    int adventures_before = my_adventures();
+    run_cli(add_consume_value("CONSUME ALL", "leg1PreFarmConsumeValue"));
+    if (my_inebriety() > inebriety_limit()) abort(context + " made you overdrunk.");
+    if (room > 0 && my_adventures() <= adventures_before) {
+        abort(context + " gained no adventures with " + room + " organ space open. Check the log before rerunning.");
+    }
+
+    set_property(INTERNAL + "leg1PreFarmConsumeDone", "true");
+    print(context + " complete. Adventures " + adventures_before + " -> " + my_adventures() + ".", "green");
+    profit_marker("leg1_prefarm_consume_done");
+}
+
 void run_leg1_farm_steps() {
-    if (farm_step_command("leg1", "PreFarmGarbo") == "" && farm_step_command("leg1", "Farm") == "") return;
+    if (!leg1_farm_steps_configured()) return;
     if (initial_garbo_completed()) {
         print("Full Leg1 Garbo is already complete; skipping the Leg1 farm steps.", "teal");
         return;
     }
+    run_leg1_pre_farm_consume();
     run_pre_farm_garbo("leg1");
     run_farm_command("leg1");
 }
@@ -2462,8 +2570,9 @@ void leg1() {
 // Staged test: stop before the full Garbo run. leg1 or leg1full resumes from here.
 void leg1_farm() {
     prepare_loop_state();
-    if (farm_step_command("leg1", "PreFarmGarbo") == "" && farm_step_command("leg1", "Farm") == "") {
-        abort("Set " + PREF + "leg1PreFarmGarboCommand or " + PREF + "leg1FarmCommand first.");
+    if (!leg1_farm_steps_configured()) {
+        abort("Set " + PREF + "leg1PreFarmConsumeValue, " + PREF + "leg1PreFarmGarboCommand or "
+            + PREF + "leg1FarmCommand first.");
     }
     profit_marker("leg1_start");
     loop_breakfast();
@@ -2799,6 +2908,8 @@ string afterlife_visit_key() {
 void mark_ascension_complete() {
     set_property(INTERNAL + "checkpointDate", today_to_string());
     set_property(INTERNAL + "initialGarboDone", "false");
+    set_property(INTERNAL + "leg1PreFarmConsumeDone", "false");
+    set_property(INTERNAL + "leg1GarboLaunched", "false");
     set_property(INTERNAL + "leg1PreFarmGarboDone", "false");
     set_property(INTERNAL + "leg1FarmDone", "false");
     set_property(INTERNAL + "leg2PreFarmGarboDone", "false");
@@ -4274,6 +4385,7 @@ string leg2_consume_command(boolean simulate) {
         int spleen = max(0, spleen_limit() - my_spleen_use());
         command = "CONSUME ORGANS " + fullness + " " + liver + " " + spleen;
     }
+    command = add_consume_value(command, "leg2ConsumeValue");
     if (simulate) command = command + " SIM";
     return command;
 }
@@ -5626,6 +5738,8 @@ void full_day() {
 void reset_checkpoints() {
     set_property(INTERNAL + "checkpointDate", today_to_string());
     set_property(INTERNAL + "initialGarboDone", "false");
+    set_property(INTERNAL + "leg1PreFarmConsumeDone", "false");
+    set_property(INTERNAL + "leg1GarboLaunched", "false");
     set_property(INTERNAL + "leg1PreFarmGarboDone", "false");
     set_property(INTERNAL + "leg1FarmDone", "false");
     set_property(INTERNAL + "leg2PreFarmGarboDone", "false");

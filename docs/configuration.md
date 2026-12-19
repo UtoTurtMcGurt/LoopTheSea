@@ -80,6 +80,30 @@ while these steps run, unless `loopTheSea_preserveInitialGarboFishy` is false.
 If `leg2RolloverCommand` already runs your farm command, clear it when you set
 `leg2FarmCommand`; otherwise both run.
 
+### Diet Value
+
+A higher adventure value buys a bigger diet. These settings apply it to one
+CONSUME run and leave `valueOfAdventure` alone, so Garbo still sees your normal
+value. Both default to 0, which is off.
+
+```text
+loopTheSea_leg2ConsumeValue = 10000
+loopTheSea_leg1PreFarmConsumeValue = 10000
+```
+
+- `leg2ConsumeValue` adds `VALUE <n>` to the Leg2 pre-pearl consume and its
+  simulation. It also works with `leg2UseWetDatesRollover`. The nightcap,
+  expanded-organ diet and fish sauce comparison keep using `valueOfAdventure`.
+- `leg1PreFarmConsumeValue` runs `CONSUME ALL VALUE <n>` once, after breakfast
+  and before the pre-farm Garbo. Organ-expanding gear is removed first. Garbo
+  then plans only for the organ space that is left, so its own diet choices,
+  such as food picked for Meat buffs, are mostly replaced.
+
+Use whole numbers without commas. If `leg2ConsumeCommand` already contains
+`VALUE`, leave `leg2ConsumeValue` at 0.
+
+### Running the Steps
+
 `LoopTheSea leg1farm` runs Leg1 through the farm command and stops before the
 full Garbo run. `LoopTheSea leg1full` then continues from there. Each step has
 its own checkpoint, so a rerun skips finished steps and repeats the one that

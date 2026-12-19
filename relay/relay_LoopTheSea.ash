@@ -236,6 +236,7 @@ void save_all(string [string] fields) {
     save_bool(fields, LOOP_PREF + "stopAfterLeg1");
     save_bool(fields, LOOP_PREF + "leg2RunAfterUnderSea");
     save_string(fields, LOOP_PREF + "initialGarboCommand");
+    save_string(fields, LOOP_PREF + "leg1PreFarmConsumeValue");
     save_string(fields, LOOP_PREF + "leg1PreFarmGarboCommand");
     save_string(fields, LOOP_PREF + "leg1FarmCommand");
 
@@ -299,6 +300,7 @@ void save_all(string [string] fields) {
     save_bool(fields, LOOP_PREF + "leg2ConsumeBeforePearls");
     save_string(fields, LOOP_PREF + "leg2ConsumeMode");
     save_string(fields, LOOP_PREF + "leg2ConsumeCommand");
+    save_string(fields, LOOP_PREF + "leg2ConsumeValue");
     save_bool(fields, LOOP_PREF + "leg2AllowBoozeConsume");
     save_bool(fields, LOOP_PREF + "leg2AllowRiskyConsume");
     save_string(fields, LOOP_PREF + "leg2PearlFamiliarMode");
@@ -360,6 +362,7 @@ void apply_alpha_defaults() {
 void write_run_flow_section() {
     writeln("<fieldset><legend>Run Flow and Safety</legend>");
     write_bool(LOOP_PREF + "runInitialGarbo", "Run initial Garbo", "Let LoopTheSea start Leg1 with the configured initial Garbo command.");
+    write_number(LOOP_PREF + "leg1PreFarmConsumeValue", "Leg1 pre-farm CONSUME value", "Optional. Runs CONSUME ALL at this adventure value before the pre-farm Garbo. 0 skips it.");
     write_text(LOOP_PREF + "leg1PreFarmGarboCommand", "Leg1 pre-farm Garbo", "Optional. Runs before the farm command and must include nobarf, such as garbo nobarf ascend. Blank skips it.");
     write_text(LOOP_PREF + "leg1FarmCommand", "Leg1 farm command", "Optional. Any KoLmafia command; it should leave turns for the Garbo run that follows. Blank skips it.");
     write_text(LOOP_PREF + "initialGarboCommand", "Initial Garbo command", "Usually garbo ascend.");
@@ -444,6 +447,7 @@ void write_leg2_finish_section() {
     write_bool(LOOP_PREF + "leg2ConsumeBeforePearls", "Consume before pearls", "Use diet to fund post-UnderTheSea actions.");
     write_select(LOOP_PREF + "leg2ConsumeMode", "Consume mode", "IF_NEEDED skips consume if turn budget is already funded.", "ALWAYS|IF_NEEDED|NEVER");
     write_text(LOOP_PREF + "leg2ConsumeCommand", "Consume command", "Usually CONSUME ALL.");
+    write_number(LOOP_PREF + "leg2ConsumeValue", "Consume adventure value", "Adventure value for this diet only. 0 uses valueOfAdventure.");
     write_bool(LOOP_PREF + "leg2AllowBoozeConsume", "Allow booze consume", "Permit booze in Leg2 consume.");
     write_bool(LOOP_PREF + "leg2AllowRiskyConsume", "Allow risky consume", "Leave false for public alpha.");
     write_select(LOOP_PREF + "leg2PearlFamiliarMode", "Pearl familiar mode", "AUTO chooses from available familiar plans.", "AUTO|Urchin Urchin|Hobo Monkey|Grouper Groupie|none");
