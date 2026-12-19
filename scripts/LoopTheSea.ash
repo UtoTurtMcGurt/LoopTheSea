@@ -71,6 +71,7 @@ item SOURCE_TERMINAL = $item[Source Terminal];
 item PILE_OF_WET_DATES = $item[pile of wet dates];
 item DINSEYLAND_FILL_TICKET = $item[one-day ticket to Dinseylandfill];
 item MEAT_MAID = $item[Meat maid];
+int MEAT_MAID_ADVENTURES = 4;
 item ANGELBONE_TOTEM = $item[angelbone totem];
 item DEVILBONE_CORSET = $item[devilbone corset];
 item DEVILBONE_GREAVES = $item[devilbone greaves];
@@ -5018,24 +5019,13 @@ void run_leg2_final_nightcap() {
     set_property(INTERNAL + "leg2NightcapDone", "true");
 }
 
-int rollover_campground_adventures() {
-    int result = 0;
-    string dwelling = visit_url("campground.php?action=inspectdwelling");
-    if (dwelling.contains_text("maid2.gif")) {
-        result = result + 8;
-    } else if (dwelling.contains_text("maid.gif")) {
-        result = result + 4;
-    }
-    if (dwelling.contains_text("Cuckooclock.gif")) result = result + 3;
-    if (visit_url("campground.php").contains_text("pagoda.gif")) result = result + 3;
-    if (get_property("_borrowedTimeUsed").to_boolean()) result = result - 20;
-    return result;
-}
-
 int projected_rollover_adventures() {
-    // KoLmafia's aggregate Adventures modifier already includes the base rollover allotment.
-    int rollover_modifier = numeric_modifier("Adventures");
-    return my_adventures() + rollover_modifier + rollover_campground_adventures();
+    // Let KoLmafia re-read the dwelling and campground first. Its Adventures
+    // modifier then covers everything: the base rollover allotment, gear,
+    // effects, maid, clock, pagoda, and Borrowed Time. Add none of them again.
+    visit_url("campground.php?action=inspectdwelling");
+    visit_url("campground.php");
+    return my_adventures() + numeric_modifier("Adventures").to_int();
 }
 
 boolean rollover_maid_installed() {
@@ -5053,15 +5043,7 @@ boolean retrieve_owned_meat_maid() {
     return item_amount(MEAT_MAID) > 0;
 }
 
-void maybe_install_leg2_rollover_meat_maid(int cap) {
-    if (!pref_bool("leg2BuyMeatMaidForRollover", true)) return;
-    if (rollover_maid_installed()) return;
-
-    int projected = projected_rollover_adventures();
-    int gap = max(0, cap - projected);
-    if (gap <= 0) return;
-
-    int useful_turns = min(4, gap);
+void install_leg2_rollover_meat_maid(int projected, int useful_turns, int cap) {
     int adventure_value = max(0, get_property("valueOfAdventure").to_int());
     int economic_cap = useful_turns * adventure_value;
     boolean owned = retrieve_owned_meat_maid();
@@ -5087,7 +5069,7 @@ void maybe_install_leg2_rollover_meat_maid(int cap) {
         }
 
         print("Buying Meat Maid for rollover at up to " + economic_cap
-            + " Meat to recover " + useful_turns + " useful adventure(s).", "teal");
+            + " Meat to gain " + useful_turns + " useful adventure(s).", "teal");
         buy(1, MEAT_MAID, economic_cap);
         if (item_amount(MEAT_MAID) <= 0) {
             print("Meat Maid purchase failed; continuing with the current rollover projection.", "yellow");
@@ -5103,6 +5085,28 @@ void maybe_install_leg2_rollover_meat_maid(int cap) {
     visit_url("campground.php?action=inspectdwelling");
     print("Installed Meat Maid; projected rollover is now "
         + projected_rollover_adventures() + "/" + cap + ".", "green");
+}
+
+// Runs before the overflow burn, while turns can still be spent. The maid's
+// turns are then useful either as rollover turns below the cap or as held turns
+// the burn can spend, so it is worth its full 4 turns if all of them fit.
+void maybe_install_leg2_pre_burn_meat_maid(int future_wet_dates, int cap) {
+    if (!pref_bool("leg2BuyMeatMaidForRollover", true)) return;
+    if (rollover_maid_installed()) return;
+
+    int projected = projected_rollover_adventures() + future_wet_dates;
+    if (projected + MEAT_MAID_ADVENTURES - cap > my_adventures()) return;
+    install_leg2_rollover_meat_maid(projected, MEAT_MAID_ADVENTURES, cap);
+}
+
+void maybe_install_leg2_rollover_meat_maid(int cap) {
+    if (!pref_bool("leg2BuyMeatMaidForRollover", true)) return;
+    if (rollover_maid_installed()) return;
+
+    int projected = projected_rollover_adventures();
+    int gap = max(0, cap - projected);
+    if (gap <= 0) return;
+    install_leg2_rollover_meat_maid(projected, min(MEAT_MAID_ADVENTURES, gap), cap);
 }
 
 void maximize_leg2_rollover() {
@@ -5240,6 +5244,7 @@ void run_leg2_post_nightcap_burn() {
     int future_wet_dates = pref_bool("leg2UseWetDatesRollover", false) ? 16 : 0;
     for attempt from 1 to 3 {
         maximize_leg2_rollover();
+        if (attempt == 1) maybe_install_leg2_pre_burn_meat_maid(future_wet_dates, cap);
         int future_projection = projected_rollover_adventures() + future_wet_dates;
         int overflow = max(0, future_projection - cap);
         print("Leg2 post-nightcap projection before wet dates: "
@@ -5350,16 +5355,14 @@ void prepare_leg1_rollover() {
     if (cap <= 0) abort(PREF + "leg1RolloverAdventureCap must be positive.");
     for attempt from 1 to 3 {
         maximize_leg1_rollover();
-        int rollover_modifier = numeric_modifier("Adventures");
-        int campground_turns = rollover_campground_adventures();
         int projected = projected_rollover_adventures();
+        int rollover_modifier = projected - my_adventures();
         int overflow = max(0, projected - cap);
         string color = "green";
         if (overflow > 0) color = "red";
         print("Projected Leg1 rollover adventures: " + projected + "/" + cap
             + " (held " + my_adventures() + ", rollover modifier "
-            + rollover_modifier + " including base adventures, campground/borrowed-time "
-            + campground_turns + ").", color);
+            + rollover_modifier + " including base adventures and campground).", color);
         if (overflow <= 0) {
             set_property(INTERNAL + "leg1RolloverDone", "true");
             return;
@@ -5385,16 +5388,14 @@ void prepare_leg2_rollover() {
     for attempt from 1 to 3 {
         maximize_leg2_rollover();
         maybe_install_leg2_rollover_meat_maid(cap);
-        int rollover_modifier = numeric_modifier("Adventures");
-        int campground_turns = rollover_campground_adventures();
         int projected = projected_rollover_adventures();
+        int rollover_modifier = projected - my_adventures();
         int overflow = max(0, projected - cap);
         string color = "green";
         if (overflow > 0) color = "red";
         print("Projected rollover adventures: " + projected + "/" + cap
             + " (held " + my_adventures() + ", rollover modifier "
-            + rollover_modifier + " including base adventures, campground/borrowed-time "
-            + campground_turns + ").", color);
+            + rollover_modifier + " including base adventures and campground).", color);
         if (overflow <= 0) {
             set_property(INTERNAL + "leg2RolloverDone", "true");
             return;

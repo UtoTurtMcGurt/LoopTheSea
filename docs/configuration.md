@@ -187,6 +187,12 @@ only the profitable overflow at `loopTheSea_leg2OverflowTurnBurnLocation`
 (default: `Barf Mountain`) with weapon attacks. Wet dates are eaten only after
 that burn, preventing their rollover effect from being consumed by an adventure.
 
+With `loopTheSea_leg2BuyMeatMaidForRollover = true` (the default), an owned or
+affordable Meat Maid is installed before that burn, so the burn can spend the
+turns it adds. It is bought only if its price is at most 4 times
+`valueOfAdventure`. The burn assumes wet dates give 6 adventures right away; they
+give 4-6, so the final projection can end up to 2 below the cap.
+
 `LoopTheSea sim` and `LoopTheSea preflight` will advise players to opt into the
 advanced organ-lock route when Drunkula's wineglass, Stooper, the organ-lock
 gear, and basic Sea support are detected. The advanced route uses:

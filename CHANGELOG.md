@@ -15,3 +15,5 @@
 - Hardened pearl combat detection against stale KoLmafia combat markers and added inexpensive Muscle fallback potions for short Leg1 routes.
 - Added optional pre-farm `garbo nobarf` and farm-command steps to each leg, plus `LoopTheSea leg1farm` to stop before the full Garbo run. A nobarf run no longer counts as the full Leg1 Garbo run.
 - Added `loopTheSea_leg2ConsumeValue` and the optional Leg1 `loopTheSea_leg1PreFarmConsumeValue` step, which raise the adventure value for one CONSUME run without changing `valueOfAdventure`.
+- Fixed rollover projections counting the maid, clock, pagoda, and Borrowed Time twice in both legs.
+- Leg2 now installs the Meat Maid before the overflow burn, so its turns are spent instead of lost to the rollover cap.

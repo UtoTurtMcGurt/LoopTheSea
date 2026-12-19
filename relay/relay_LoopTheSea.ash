@@ -465,7 +465,7 @@ void write_leg2_finish_section() {
     write_bool(LOOP_PREF + "leg2UseWetDatesRollover", "Use wet dates", "Eat pile of wet dates for tomorrow's rollover effect.");
     write_number(LOOP_PREF + "leg2WetDatesMaxPrice", "Wet dates max price", "Mall cap for pile of wet dates.");
     write_bool(LOOP_PREF + "leg2PrepareRollover", "Prepare rollover outfit", "Run rollover maximizer at the end.");
-    write_bool(LOOP_PREF + "leg2BuyMeatMaidForRollover", "Buy Meat Maid when profitable", "If rollover projects below the cap, install an owned Meat Maid or buy one only when the useful adventures are worth its mall price.");
+    write_bool(LOOP_PREF + "leg2BuyMeatMaidForRollover", "Buy Meat Maid when profitable", "Before the Leg2 overflow burn, or later if rollover projects below the cap, install an owned Meat Maid or buy one only when its useful adventures are worth its mall price.");
     write_number(LOOP_PREF + "leg2RolloverAdventureCap", "Rollover cap", "Usually 200.");
     write_text(LOOP_PREF + "leg2RolloverMaximizer", "Rollover maximizer", "Usually adv, 0.001 pvp fights, -tie.");
     write_text(LOOP_PREF + "leg2OverflowTurnBurnLocation", "Overflow burn location", "Direct attack-only turn burn while keeping Wineglass and expanded-organ gear equipped. Usually Barf Mountain.");
